@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spider Web Clock</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: serif;
+    overflow: hidden;
+  }
+
+  .clock-wrapper {
+    position: relative;
+    width: 500px;
+    height: 500px;
+  }
+
+  canvas {
+    position: absolute;
+    top: 0; left: 0;
+  }
+
+  /* Glowing pulse */
+  @keyframes pulse {
+    0%, 100% { filter: drop-shadow(0 0 8px #ff9900) drop-shadow(0 0 20px #ff6600); }
+    50% { filter: drop-shadow(0 0 15px #ffbb00) drop-shadow(0 0 40px #ff8800); }
+  }
+
+  #clockCanvas {
+    animation: pulse 2s ease-in-out infinite;
+  }
+</style>
+</head>
+<body>
+
+<div class="clock-wrapper">
+  <canvas id="clockCanvas" width="500" height="500"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('clockCanvas');
+const ctx = canvas.getContext('2d');
+const cx = 250, cy = 270; // center slightly lower for spider feel
+
+const ORANGE = '#ff9900';
+const ORANGE_DIM = 'rgba(255,153,0,0.35)';
+const ORANGE_GLOW = '#ffcc44';
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function polar(angle, r, ox = cx, oy = cy) {
+  return [ox + Math.cos(angle) * r, oy + Math.sin(angle) * r];
+}
+
+function glow(color, blur = 12) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+  ctx.strokeStyle = color;
+}
+
+function noGlow() {
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+}
+
+// ── spider web gear ───────────────────────────────────────────────────────────
+function drawGear(ox, oy, outerR, innerR, teeth, webRings, webSpokes) {
+  ctx.save();
+  ctx.translate(ox, oy);
+
+  // Gear teeth outline
+  ctx.beginPath();
+  const toothAngle = (Math.PI * 2) / teeth;
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * toothAngle - toothAngle * 0.3;
+    const a1 = i * toothAngle - toothAngle * 0.1;
+    const a2 = i * toothAngle + toothAngle * 0.1;
+    const a3 = i * toothAngle + toothAngle * 0.3;
+    if (i === 0) ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+    else ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+    ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+    ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+    ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+  }
+  ctx.closePath();
+  glow(ORANGE, 8);
+  ctx.strokeStyle = ORANGE_DIM;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Spider web inside
+  // Spokes
+  for (let s = 0; s < webSpokes; s++) {
+    const angle = (s / webSpokes) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(angle) * innerR * 0.9, Math.sin(angle) * innerR * 0.9);
+    ctx.strokeStyle = ORANGE_DIM;
+    ctx.lineWidth = 0.8;
+    noGlow();
+    ctx.stroke();
+  }
+  // Rings
+  for (let r = 1; r <= webRings; r++) {
+    const rr = (r / webRings) * innerR * 0.88;
+    ctx.beginPath();
+    for (let s = 0; s <= webSpokes; s++) {
+      const angle = (s / webSpokes) * Math.PI * 2;
+      const x = Math.cos(angle) * rr;
+      const y = Math.sin(angle) * rr;
+      if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = ORANGE_DIM;
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// ── spider body ───────────────────────────────────────────────────────────────
+function drawSpider(ox, oy, size) {
+  ctx.save();
+  ctx.translate(ox, oy);
+  glow(ORANGE_GLOW, 20);
+  ctx.strokeStyle = ORANGE;
+  ctx.fillStyle = ORANGE;
+  ctx.lineWidth = 2;
+
+  // abdomen
+  ctx.beginPath();
+  ctx.ellipse(0, size * 0.35, size * 0.28, size * 0.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // head
+  ctx.beginPath();
+  ctx.ellipse(0, -size * 0.12, size * 0.2, size * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // legs (4 per side)
+  const legData = [
+    [-0.18, -0.05,  -0.55, -0.3,  -0.72, -0.05],
+    [-0.18,  0.05,  -0.60,  0.1,  -0.78,  0.35],
+    [-0.18,  0.15,  -0.58,  0.35, -0.70,  0.60],
+    [-0.18,  0.22,  -0.52,  0.50, -0.62,  0.75],
+    [ 0.18, -0.05,   0.55, -0.3,   0.72, -0.05],
+    [ 0.18,  0.05,   0.60,  0.1,   0.78,  0.35],
+    [ 0.18,  0.15,   0.58,  0.35,  0.70,  0.60],
+    [ 0.18,  0.22,   0.52,  0.50,  0.62,  0.75],
+  ];
+
+  ctx.lineWidth = 1.8;
+  legData.forEach(([x1,y1,x2,y2,x3,y3]) => {
+    ctx.beginPath();
+    ctx.moveTo(x1*size, y1*size);
+    ctx.quadraticCurveTo(x2*size, y2*size, x3*size, y3*size);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+// ── clock numbers ─────────────────────────────────────────────────────────────
+function drawNumbers() {
+  ctx.font = 'bold 22px Georgia, serif';
+  ctx.fillStyle = 'rgba(200,130,30,0.75)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  noGlow();
+  for (let n = 1; n <= 12; n++) {
+    const angle = (n / 12) * Math.PI * 2 - Math.PI / 2;
+    const [x, y] = polar(angle, 215);
+    ctx.fillText(n, x, y);
+  }
+}
+
+// ── clock hands ───────────────────────────────────────────────────────────────
+function drawHand(angle, length, width, color, blur = 15) {
+  const [x, y] = polar(angle, length);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(x, y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+  ctx.stroke();
+  noGlow();
+}
+
+// ── thread from 12 to spider ──────────────────────────────────────────────────
+function drawThread() {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 215);
+  ctx.lineTo(cx, cy - 42);
+  ctx.strokeStyle = 'rgba(255,153,0,0.5)';
+  ctx.lineWidth = 1;
+  noGlow();
+  ctx.stroke();
+}
+
+// ── main draw ─────────────────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, 500, 500);
+
+  const now = new Date();
+  const sec = now.getSeconds() + now.getMilliseconds() / 1000;
+  const min = now.getMinutes() + sec / 60;
+  const hr  = (now.getHours() % 12) + min / 60;
+
+  const toAngle = (v, max) => (v / max) * Math.PI * 2 - Math.PI / 2;
+
+  // Background glow circle
+  const grad = ctx.createRadialGradient(cx, cy, 30, cx, cy, 220);
+  grad.addColorStop(0, 'rgba(255,120,0,0.04)');
+  grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 220, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawNumbers();
+
+  // Gears (web gears)
+  drawGear(cx - 52, cy - 30, 52, 42, 18, 4, 8);  // left large
+  drawGear(cx + 52, cy - 30, 42, 33, 14, 3, 7);  // right medium
+  drawGear(cx - 10, cy + 55, 30, 23, 12, 3, 6);  // bottom left small
+  drawGear(cx + 18, cy + 48, 20, 15,  9, 2, 5);  // bottom right tiny
+
+  drawThread();
+  drawSpider(cx, cy, 46);
+
+  // Hands
+  drawHand(toAngle(hr, 12),  110, 4, ORANGE, 18);
+  drawHand(toAngle(min, 60), 155, 2.5, ORANGE, 14);
+  drawHand(toAngle(sec, 60), 170, 1.2, '#ffdd66', 10);
+
+  // Center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+  ctx.fillStyle = ORANGE_GLOW;
+  ctx.shadowColor = ORANGE_GLOW;
+  ctx.shadowBlur = 20;
+  ctx.fill();
+  noGlow();
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
